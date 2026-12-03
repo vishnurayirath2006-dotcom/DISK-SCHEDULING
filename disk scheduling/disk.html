@@ -1,0 +1,365 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<title>Disk Scheduling Simulator</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #eef2f7;
+    margin: 0;
+    padding: 20px;
+    color: #222;
+}
+
+.container {
+    max-width: 1000px;
+    margin: auto;
+    background: white;
+    padding: 25px;
+    border-radius: 12px;
+}
+
+h1 {
+    text-align: center;
+    color: #174ea6;
+}
+
+.inputs {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+}
+
+label {
+    font-weight: bold;
+}
+
+input, select {
+    width: 100%;
+    padding: 10px;
+    margin-top: 7px;
+    border: 1px solid #bbb;
+    border-radius: 5px;
+}
+
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 20px;
+    background: #174ea6;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 16px;
+}
+
+button:hover {
+    background: #0b3475;
+}
+
+.result {
+    margin-top: 25px;
+    padding: 15px;
+    background: #f3f6fc;
+    border-radius: 8px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+}
+
+th, td {
+    padding: 10px;
+    border: 1px solid #ccc;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+th {
+    background: #174ea6;
+    color: white;
+}
+
+.graph {
+    margin-top: 20px;
+    overflow-x: auto;
+}
+
+svg {
+    min-width: 350px;
+    width: 100%;
+}
+
+@media(max-width:600px) {
+    .inputs {
+        grid-template-columns: 1fr;
+    }
+
+    .container {
+        padding: 15px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Disk Scheduling Simulator</h1>
+
+<p>Enter disk details to calculate scheduling algorithms.</p>
+
+<div class="inputs">
+
+<div>
+<label>Request Queue</label>
+<input id="queue" value="98,183,37,122,14,124,65,67">
+</div>
+
+<div>
+<label>Initial Head Position</label>
+<input id="head" type="number" value="53">
+</div>
+
+<div>
+<label>Disk Size (cylinders)</label>
+<input id="size" type="number" value="200">
+</div>
+
+<div>
+<label>Direction</label>
+<select id="direction">
+<option value="right">Right</option>
+<option value="left">Left</option>
+</select>
+</div>
+
+</div>
+
+<button onclick="calculate()">
+Calculate All Algorithms
+</button>
+
+<div id="results"></div>
+<div id="graph"></div>
+
+</div>
+
+<script>
+
+function calculate() {
+
+    let queueText = document.getElementById("queue").value.trim();
+    let headText = document.getElementById("head").value;
+    let sizeText = document.getElementById("size").value;
+
+    if (!queueText || !headText || !sizeText) {
+        alert("Please fill all fields.");
+        return;
+    }
+
+    let queue = queueText.split(",").map(x => Number(x.trim()));
+    let head = Number(headText);
+    let size = Number(sizeText);
+    let direction = document.getElementById("direction").value;
+
+    if (
+        queue.some(n => !Number.isInteger(n)) ||
+        !Number.isInteger(head) ||
+        !Number.isInteger(size) ||
+        size < 1 ||
+        head < 0 || head >= size ||
+        queue.some(n => n < 0 || n >= size)
+    ) {
+        alert("Please enter valid cylinder numbers.");
+        return;
+    }
+
+    let max = size - 1;
+
+    // FCFS
+    function fcfs() {
+        return [...queue];
+    }
+
+    // SSTF
+    function sstf() {
+
+        let requests = [...queue];
+        let pos = head;
+        let order = [];
+
+        while (requests.length) {
+
+            requests.sort((a, b) =>
+                Math.abs(a - pos) - Math.abs(b - pos)
+            );
+
+            let next = requests.shift();
+
+            order.push(next);
+            pos = next;
+        }
+
+        return order;
+    }
+
+    // SCAN
+    function scan() {
+
+        let left = queue.filter(n => n < head).sort((a,b) => b-a);
+        let right = queue.filter(n => n >= head).sort((a,b) => a-b);
+
+        if (direction === "right") {
+            return [...right, ...(left.length ? [max, ...left] : [])];
+        } else {
+            return [...left, ...(right.length ? [0, ...right] : [])];
+        }
+    }
+
+    // C-SCAN
+    function cscan() {
+
+        let left = queue.filter(n => n < head).sort((a,b) => a-b);
+        let right = queue.filter(n => n >= head).sort((a,b) => a-b);
+
+        if (direction === "right") {
+            return [...right, ...(left.length ? [max, 0, ...left] : [])];
+        } else {
+            return [...left.reverse(), ...(right.length ? [0, max, ...right.reverse()] : [])];
+        }
+    }
+
+    // LOOK
+    function look() {
+
+        let left = queue.filter(n => n < head).sort((a,b) => b-a);
+        let right = queue.filter(n => n >= head).sort((a,b) => a-b);
+
+        return direction === "right"
+            ? [...right, ...left]
+            : [...left, ...right];
+    }
+
+    // C-LOOK
+    function clook() {
+
+        let left = queue.filter(n => n < head).sort((a,b) => a-b);
+        let right = queue.filter(n => n >= head).sort((a,b) => a-b);
+
+        return direction === "right"
+            ? [...right, ...left]
+            : [...left.reverse(), ...right.reverse()];
+    }
+
+    let algorithms = {
+        "FCFS": fcfs(),
+        "SSTF": sstf(),
+        "SCAN": scan(),
+        "C-SCAN": cscan(),
+        "LOOK": look(),
+        "C-LOOK": clook()
+    };
+
+    let output = `
+    <div class="result">
+    <h2>Algorithm Results</h2>
+    <table>
+    <tr>
+    <th>Algorithm</th>
+    <th>Seek Sequence</th>
+    <th>Total Head Movement</th>
+    </tr>`;
+
+    let graphData = {};
+
+    for (let name in algorithms) {
+
+        let order = algorithms[name];
+        let movement = 0;
+        let previous = head;
+
+        order.forEach(n => {
+
+            movement += Math.abs(n - previous);
+            previous = n;
+
+        });
+
+        graphData[name] = [head, ...order];
+
+        output += `
+        <tr>
+        <td>${name}</td>
+        <td>${[head, ...order].join(" → ")}</td>
+        <td><b>${movement}</b></td>
+        </tr>`;
+    }
+
+    output += "</table></div>";
+
+    document.getElementById("results").innerHTML = output;
+
+    // Draw graphs
+
+    let graphHTML = "<h2>Head Movement Graphs</h2>";
+
+    for (let name in graphData) {
+
+        let points = graphData[name];
+        let height = Math.max(100, points.length * 35 + 30);
+
+        let coords = points.map((n, i) => {
+
+            let x = 30 + (n / max) * 690;
+            let y = 20 + i * 35;
+
+            return `${x},${y}`;
+
+        }).join(" ");
+
+        let circles = points.map((n, i) => {
+
+            let x = 30 + (n / max) * 690;
+            let y = 20 + i * 35;
+
+            return `
+            <circle cx="${x}" cy="${y}" r="4" fill="#174ea6"/>
+            <text x="${x}" y="${y-8}" font-size="10"
+            text-anchor="middle">${n}</text>`;
+
+        }).join("");
+
+        graphHTML += `
+        <div class="result">
+        <h3>${name}</h3>
+        <div class="graph">
+        <svg viewBox="0 0 740 ${height}">
+        <polyline points="${coords}"
+        fill="none" stroke="#174ea6" stroke-width="2"/>
+        ${circles}
+        </svg>
+        </div>
+        </div>`;
+    }
+
+    document.getElementById("graph").innerHTML = graphHTML;
+
+}
+
+calculate();
+
+</script>
+
+</body>
+</html>
